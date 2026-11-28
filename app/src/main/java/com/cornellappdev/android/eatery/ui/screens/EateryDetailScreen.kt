@@ -432,7 +432,7 @@ fun EateryDetailScreenContent(
                                     val haptics = rememberEateryHaptics()
                                     Button(
                                         onClick = {
-                                            haptics.favoriteToggled(!viewState.isFavorite)
+                                            haptics.favoriteToggled()
                                             onToggleFavorite()
                                         },
                                         modifier = Modifier
@@ -955,7 +955,7 @@ fun EateryHeader(eatery: Eatery, isFavorite: Boolean, onFavoriteClick: () -> Uni
 
         Button(
             onClick = {
-                haptics.favoriteToggled(!isFavorite)
+                haptics.favoriteToggled()
                 onFavoriteClick()
             },
             modifier = Modifier

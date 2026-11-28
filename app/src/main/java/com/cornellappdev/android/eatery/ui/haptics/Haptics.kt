@@ -11,9 +11,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
  * never for automatic or programmatic state changes.
  */
 class EateryHaptics(private val haptic: HapticFeedback) {
-    fun favoriteToggled(isFavorite: Boolean) = haptic.performHapticFeedback(
-        if (isFavorite) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
-    )
+    fun favoriteToggled() = haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
 
     fun refreshStarted() = haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
 

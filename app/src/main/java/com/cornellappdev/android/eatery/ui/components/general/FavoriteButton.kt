@@ -30,7 +30,7 @@ fun FavoriteButton(
             .clip(RoundedCornerShape(9.dp))
             .clickable(
                 onClick = {
-                    haptics.favoriteToggled(!isFavorite)
+                    haptics.favoriteToggled()
                     onFavoriteClick(!isFavorite)
                 }
             )

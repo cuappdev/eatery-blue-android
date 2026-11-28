@@ -266,7 +266,7 @@ fun GridViewFavoriteWidget(
                 interactionSource = interactionSource,
                 indication = ripple(radius = 20.dp),
                 onClick = {
-                    haptics.favoriteToggled(!isFavorite)
+                    haptics.favoriteToggled()
                     onClick()
                 }
             ),
