@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cornellappdev.android.eatery.R
 import com.cornellappdev.android.eatery.data.models.AccountBalances
 import com.cornellappdev.android.eatery.data.models.MealSwipePlan
@@ -70,9 +72,13 @@ import com.cornellappdev.android.eatery.ui.components.general.SearchBar
 import com.cornellappdev.android.eatery.ui.components.home.BottomSheetContent
 import com.cornellappdev.android.eatery.ui.theme.EateryBlueTypography
 import com.cornellappdev.android.eatery.ui.theme.currentColors
+import com.cornellappdev.android.eatery.ui.viewmodels.state.BarcodeUiState
 import com.cornellappdev.android.eatery.ui.viewmodels.state.DisplayTransaction
 import com.cornellappdev.android.eatery.util.DualModePreview
 import com.cornellappdev.android.eatery.util.EateryPreview
+import com.cornellappdev.android.eatery.util.Pdf417Encoder
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -89,6 +95,7 @@ fun AccountPage(
     onQueryChanged: (String) -> Unit,
     updateAccountFilter: (TransactionAccountType) -> Unit,
     userProfile: UserProfile = UserProfile(),
+    barcodeUiState: Flow<BarcodeUiState> = flowOf(BarcodeUiState.Unavailable),
 ) {
     val modalBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -118,8 +125,11 @@ fun AccountPage(
             shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
             dragHandle = null
         ) {
+            // Collected only while the sheet is open, so the barcode refreshes only then.
+            val barcode by barcodeUiState.collectAsStateWithLifecycle(BarcodeUiState.Loading)
             DiningBarcodeSheet(
                 userProfile = userProfile,
+                barcodeUiState = barcode,
                 onClose = {
                     scope.launch { barcodeSheetState.hide() }.invokeOnCompletion {
                         if (!barcodeSheetState.isVisible) showBarcodeSheet = false
@@ -163,6 +173,13 @@ fun AccountPage(
     }
 }
 
+/**
+ * Position of the sticky transactions header in the account list, after the profile card, its
+ * spacer, the balances and their spacer. Once it reaches the top the balances have scrolled off,
+ * so the page header switches to the compact title.
+ */
+private const val TRANSACTIONS_HEADER_INDEX = 4
+
 @Composable
 private fun AccountPageContent(
     onSettingsClicked: () -> Unit,
@@ -177,13 +194,19 @@ private fun AccountPageContent(
     onBarcodeClicked: () -> Unit = {}
 ) {
     val innerListState = rememberLazyListState()
-    val isFirstVisible by remember { derivedStateOf { innerListState.firstVisibleItemIndex > 1 } }
+    val isFirstVisible by remember {
+        derivedStateOf {
+            innerListState.firstVisibleItemIndex >= TRANSACTIONS_HEADER_INDEX
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(currentColors.backgroundDefault)
     ) {
         AccountPageHeader(isFirstVisible, onSettingsClicked)
+        // Adding or removing an item above the transactions header? Update
+        // TRANSACTIONS_HEADER_INDEX.
         LazyColumn(state = innerListState) {
             item {
                 ProfileCard(
@@ -343,6 +366,7 @@ private fun ProfileCard(
 @Composable
 private fun DiningBarcodeSheet(
     userProfile: UserProfile,
+    barcodeUiState: BarcodeUiState,
     onClose: () -> Unit
 ) {
     Column(
@@ -413,13 +437,46 @@ private fun DiningBarcodeSheet(
                     }
                 }
             }
-            // TODO: render the dining barcode here.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .background(currentColors.backgroundDefault)
+            DiningBarcode(barcodeUiState)
+        }
+    }
+}
+
+/**
+ * The dining barcode as a PDF417 symbol. Always black on white, even in dark mode, with a white
+ * margin around it so scanners can find its edges.
+ */
+@Composable
+private fun DiningBarcode(barcodeUiState: BarcodeUiState) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .background(Color.White)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when (barcodeUiState) {
+            BarcodeUiState.Loading -> Unit
+            BarcodeUiState.Unavailable -> Text(
+                text = stringResource(R.string.account_barcode_unavailable),
+                style = EateryBlueTypography.subtitle2,
+                color = Color.Black,
+                textAlign = TextAlign.Center
             )
+
+            is BarcodeUiState.Ready -> {
+                val image = remember(barcodeUiState.digits) {
+                    Pdf417Encoder.encodeToImageBitmap(barcodeUiState.digits)
+                }
+                Image(
+                    bitmap = image,
+                    contentDescription = stringResource(R.string.account_dining_barcode),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.None
+                )
+            }
         }
     }
 }
@@ -860,7 +917,12 @@ private fun AccountPagePreview() = EateryPreview {
 @DualModePreview
 @Composable
 private fun DiningBarcodeSheetPreview() = EateryPreview {
-    DiningBarcodeSheet(userProfile = previewUserProfile(), onClose = {})
+    DiningBarcodeSheet(
+        userProfile = previewUserProfile(),
+        // Fake value from BarcodeGeneratorTest, not a live account.
+        barcodeUiState = BarcodeUiState.Ready("1700000000102731570695"),
+        onClose = {}
+    )
 }
 
 /** Sample profile for previews, with a bundled image standing in for the user's photo. */

@@ -7,6 +7,7 @@ import com.cornellappdev.android.eatery.data.models.LoginRequest
 import com.cornellappdev.android.eatery.data.models.Result
 import com.cornellappdev.android.eatery.data.models.SessionID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -77,7 +78,14 @@ class GETAccountRepository @Inject constructor(
      * Null if they haven't been fetched for the current GET account.
      */
     suspend fun getCachedBarcodeCredentials(): BarcodeCredentials? =
-        userPreferencesRepository.barcodeCredentialsFlow.firstOrNull()
+        barcodeCredentialsFlow.firstOrNull()
+
+    /**
+     * Emits the cached barcode credentials whenever they change, or null when none are cached
+     * for the current GET account. Works offline.
+     */
+    val barcodeCredentialsFlow: Flow<BarcodeCredentials?> =
+        userPreferencesRepository.barcodeCredentialsFlow
 
     suspend fun clearBarcodeData() = userPreferencesRepository.clearBarcodeData()
 

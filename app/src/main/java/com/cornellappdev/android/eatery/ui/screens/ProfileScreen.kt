@@ -15,9 +15,12 @@ import com.cornellappdev.android.eatery.ui.components.login.AccountPage
 import com.cornellappdev.android.eatery.ui.components.login.LoginPage
 import com.cornellappdev.android.eatery.ui.theme.currentColors
 import com.cornellappdev.android.eatery.ui.viewmodels.LoginViewModel
+import com.cornellappdev.android.eatery.ui.viewmodels.state.BarcodeUiState
 import com.cornellappdev.android.eatery.ui.viewmodels.state.DisplayTransaction
 import com.cornellappdev.android.eatery.util.DualModePreview
 import com.cornellappdev.android.eatery.util.EateryPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 
 @Composable
@@ -50,7 +53,8 @@ fun ProfileScreen(
         filteredTransactions = uiState.filteredTransactions,
         onQueryChanged = loginViewModel::setQuery,
         updateAccountFilter = loginViewModel::updateAccountFilter,
-        userProfile = uiState.userProfile
+        userProfile = uiState.userProfile,
+        barcodeUiState = loginViewModel.barcodeUiState
     )
 }
 
@@ -69,7 +73,8 @@ private fun ProfileScreenContent(
     filteredTransactions: List<DisplayTransaction>,
     onQueryChanged: (String) -> Unit,
     updateAccountFilter: (TransactionAccountType) -> Unit,
-    userProfile: UserProfile = UserProfile()
+    userProfile: UserProfile = UserProfile(),
+    barcodeUiState: Flow<BarcodeUiState> = flowOf(BarcodeUiState.Unavailable)
 ) {
     Box(
         modifier = Modifier
@@ -94,7 +99,8 @@ private fun ProfileScreenContent(
                 filterText = filterText,
                 onQueryChanged = onQueryChanged,
                 updateAccountFilter = updateAccountFilter,
-                userProfile = userProfile
+                userProfile = userProfile,
+                barcodeUiState = barcodeUiState
             )
         }
     }

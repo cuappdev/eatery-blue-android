@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.time.LocalDateTime
@@ -67,6 +69,9 @@ class UserRepository @Inject constructor(
      * backend asks that profile data not be cached.
      */
     val userProfileFlow: StateFlow<UserProfile> = _userProfile.asStateFlow()
+
+    /** Makes [getProfile]'s session check and write atomic with [logout]. */
+    private val profileMutex = Mutex()
 
     private val useLocalFavorites = BuildConfig.USE_LOCAL_FAVORITES
 
@@ -221,19 +226,31 @@ class UserRepository @Inject constructor(
     /**
      * Fetches the user's name, email, and photo. If the GET session has expired (401), gets a
      * new session with the saved PIN and tries once more, like [getFinancials].
+     *
+     * The profile is dropped if the user logged out or linked another account while the request
+     * was in flight, so a late response can't show the old account's profile, like
+     * [GETAccountRepository.refreshBarcodeData].
      */
     suspend fun getProfile(): Result<UserProfile> = resultOfNetworkCall {
+        var sessionId = getAccountRepository.getSessionId()
         val response = try {
-            networkApi.getProfile(sessionId = SessionID(getAccountRepository.getSessionId()))
+            networkApi.getProfile(sessionId = SessionID(sessionId))
         } catch (e: HttpException) {
             if (e.code() != 401) throw e
             val pin = getAccountRepository.getPin() ?: throw e
             val refreshResult = getAccountRepository.refreshLogin(pin = pin)
             if (refreshResult is Result.Error) throw IllegalStateException("refreshLogin failed")
-            networkApi.getProfile(sessionId = SessionID(getAccountRepository.getSessionId()))
+            sessionId = getAccountRepository.getSessionId()
+            networkApi.getProfile(sessionId = SessionID(sessionId))
         }
         val profile = withContext(Dispatchers.Default) { response.toUserProfile() }
-        _userProfile.value = profile
+        // Under the lock, logout either already cleared the session, so the check fails, or
+        // hasn't started, so it resets the profile after this write.
+        profileMutex.withLock {
+            if (!sessionId.isNullOrEmpty() && getAccountRepository.getSessionId() == sessionId) {
+                _userProfile.value = profile
+            }
+        }
         profile
     }
 
@@ -247,7 +264,7 @@ class UserRepository @Inject constructor(
         }.getOrNull()
     }
 
-    suspend fun logout() {
+    suspend fun logout() = profileMutex.withLock {
         _loadedUser.value = null
         getAccountRepository.clearSessionId()
         getAccountRepository.clearBarcodeData()
