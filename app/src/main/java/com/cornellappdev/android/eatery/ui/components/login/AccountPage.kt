@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -472,8 +474,19 @@ private fun DiningBarcode(barcodeUiState: BarcodeUiState) {
                 Image(
                     bitmap = image,
                     contentDescription = stringResource(R.string.account_dining_barcode),
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
+                    // Scale by a whole number so every module is the same number of pixels wide;
+                    // a fractional scale makes some bars a pixel wider than others.
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val scale = minOf(
+                            constraints.maxWidth / image.width,
+                            constraints.maxHeight / image.height
+                        ).coerceAtLeast(1)
+                        val placeable = measurable.measure(
+                            Constraints.fixed(image.width * scale, image.height * scale)
+                        )
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    },
+                    contentScale = ContentScale.FillBounds,
                     filterQuality = FilterQuality.None
                 )
             }
