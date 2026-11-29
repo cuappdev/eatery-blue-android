@@ -216,9 +216,13 @@ class LoginViewModel @Inject constructor(
     }
 
     /**
-     * Loads the user's name, email, and photo, then refreshes the cached barcode data so the
-     * barcode can be generated offline later. Runs after financials so it doesn't hold up the
-     * balances.
+     * Loads the user's name, email, and photo if they aren't loaded yet, then refreshes the cached
+     * barcode data so the barcode can be generated offline later. Runs after financials so it
+     * doesn't hold up the balances.
+     *
+     * The profile stays in [UserRepository] until logout, so it's fetched once per login rather
+     * than on every visit to this screen. Logging out clears it, so the next account fetches its
+     * own.
      *
      * Each request renews the GET session if it has expired, so they run one after the other:
      * run at once, both could renew the session and invalidate each other's new session ID.
@@ -227,7 +231,9 @@ class LoginViewModel @Inject constructor(
      */
     private fun refreshProfileAndBarcodeData() {
         viewModelScope.launch {
-            userRepository.getProfile()
+            if (userRepository.userProfileFlow.value == UserProfile()) {
+                userRepository.getProfile()
+            }
             getAccountRepository.refreshBarcodeData()
         }
     }
