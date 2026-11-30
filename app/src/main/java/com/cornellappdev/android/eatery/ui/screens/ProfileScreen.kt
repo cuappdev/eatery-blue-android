@@ -9,14 +9,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cornellappdev.android.eatery.data.models.AccountBalances
 import com.cornellappdev.android.eatery.data.models.TransactionAccountType
+import com.cornellappdev.android.eatery.data.models.UserProfile
 import com.cornellappdev.android.eatery.ui.components.general.NetworkErrorToast
 import com.cornellappdev.android.eatery.ui.components.login.AccountPage
 import com.cornellappdev.android.eatery.ui.components.login.LoginPage
 import com.cornellappdev.android.eatery.ui.theme.currentColors
 import com.cornellappdev.android.eatery.ui.viewmodels.LoginViewModel
+import com.cornellappdev.android.eatery.ui.viewmodels.state.BarcodeUiState
 import com.cornellappdev.android.eatery.ui.viewmodels.state.DisplayTransaction
 import com.cornellappdev.android.eatery.util.DualModePreview
 import com.cornellappdev.android.eatery.util.EateryPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 
 @Composable
@@ -48,7 +52,9 @@ fun ProfileScreen(
         filterText = uiState.filterText,
         filteredTransactions = uiState.filteredTransactions,
         onQueryChanged = loginViewModel::setQuery,
-        updateAccountFilter = loginViewModel::updateAccountFilter
+        updateAccountFilter = loginViewModel::updateAccountFilter,
+        userProfile = uiState.userProfile,
+        barcodeUiState = loginViewModel.barcodeUiState
     )
 }
 
@@ -66,7 +72,9 @@ private fun ProfileScreenContent(
     onSettingsClicked: () -> Unit,
     filteredTransactions: List<DisplayTransaction>,
     onQueryChanged: (String) -> Unit,
-    updateAccountFilter: (TransactionAccountType) -> Unit
+    updateAccountFilter: (TransactionAccountType) -> Unit,
+    userProfile: UserProfile?,
+    barcodeUiState: Flow<BarcodeUiState>
 ) {
     Box(
         modifier = Modifier
@@ -90,7 +98,9 @@ private fun ProfileScreenContent(
                 filteredTransactions = filteredTransactions,
                 filterText = filterText,
                 onQueryChanged = onQueryChanged,
-                updateAccountFilter = updateAccountFilter
+                updateAccountFilter = updateAccountFilter,
+                userProfile = userProfile,
+                barcodeUiState = barcodeUiState
             )
         }
     }
@@ -112,7 +122,10 @@ private fun ProfileScreenLoginPreview() = EateryPreview {
         onSettingsClicked = {},
         filteredTransactions = emptyList(),
         onQueryChanged = {},
-        updateAccountFilter = {}
+        updateAccountFilter = {},
+        // Logged out, so there's no profile or barcode yet.
+        userProfile = null,
+        barcodeUiState = flowOf(BarcodeUiState.Unavailable)
     )
 }
 
@@ -145,7 +158,10 @@ private fun ProfileScreenAccountPreview() = EateryPreview {
             )
         ),
         onQueryChanged = {},
-        updateAccountFilter = {}
+        updateAccountFilter = {},
+        userProfile = UserProfile(name = "Wonjin Eum", email = "we46@cornell.edu"),
+        // The barcode sheet starts closed, so the preview never shows this.
+        barcodeUiState = flowOf(BarcodeUiState.Unavailable)
     )
 }
 

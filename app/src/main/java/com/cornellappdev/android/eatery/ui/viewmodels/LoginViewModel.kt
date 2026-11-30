@@ -3,26 +3,38 @@ package com.cornellappdev.android.eatery.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cornellappdev.android.eatery.data.models.AccountBalances
+import com.cornellappdev.android.eatery.data.models.BarcodeCredentials
 import com.cornellappdev.android.eatery.data.models.NetworkError
 import com.cornellappdev.android.eatery.data.models.Result
 import com.cornellappdev.android.eatery.data.models.Transaction
 import com.cornellappdev.android.eatery.data.models.TransactionAccountType
 import com.cornellappdev.android.eatery.data.models.User
+import com.cornellappdev.android.eatery.data.models.UserProfile
 import com.cornellappdev.android.eatery.data.repositories.GETAccountRepository
 import com.cornellappdev.android.eatery.data.repositories.UserRepository
+import com.cornellappdev.android.eatery.ui.viewmodels.state.BarcodeUiState
 import com.cornellappdev.android.eatery.ui.viewmodels.state.DisplayTransaction
 import com.cornellappdev.android.eatery.ui.viewmodels.state.NetworkAction
 import com.cornellappdev.android.eatery.ui.viewmodels.state.NetworkUiError
+import com.cornellappdev.android.eatery.util.BarcodeGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -37,6 +49,7 @@ class LoginViewModel @Inject constructor(
         val accountFilter: TransactionAccountType = TransactionAccountType.BRBS,
         val filterText: String = "",
         val filteredTransactions: List<DisplayTransaction> = emptyList(),
+        val userProfile: UserProfile? = null,
         val error: NetworkUiError? = null
     )
 
@@ -77,8 +90,12 @@ class LoginViewModel @Inject constructor(
         )
     }
 
-    val uiState = combine(loginDataState, _error) { dataState, error ->
-        dataState.copy(error = error)
+    val uiState = combine(
+        loginDataState,
+        _error,
+        userRepository.userProfileFlow
+    ) { dataState, error, userProfile ->
+        dataState.copy(error = error, userProfile = userProfile)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -99,6 +116,9 @@ class LoginViewModel @Inject constructor(
     }
 
     companion object {
+        /** How often the barcode regenerates, matching iOS. Its value encodes the time. */
+        private val BARCODE_REFRESH_INTERVAL = 5.seconds
+
         private fun LocalDateTime.formatDate(): String {
             val outputFormatter = DateTimeFormatter.ofPattern("h:mm a · EEEE, MMMM d")
             return outputFormatter.format(this)
@@ -188,17 +208,62 @@ class LoginViewModel @Inject constructor(
         when (val result = userRepository.getFinancials()) {
             is Result.Success -> {
                 onNetworkSuccess()
-                refreshBarcodeData()
+                refreshBarcodeAndProfileData()
             }
             is Result.Error -> onNetworkFailure(NetworkAction.GetFinancials, result.error)
         }
     }
 
     /**
-     * Refreshes the cached barcode data while online so the barcode can be generated offline later.
-     * A failure keeps the existing cache and shows no error, since the balances already loaded.
+     * Refreshes the cached barcode data so the barcode can be generated offline later, then loads
+     * the user's name, email, and photo if they aren't loaded yet. Runs after financials so it
+     * doesn't hold up the balances. The barcode goes first because the profile request is slower
+     * and, on first login, nothing is cached for the barcode yet.
+     *
+     * Each request renews the GET session if it has expired, so they run one after the other:
+     * run at once, both could renew the session and invalidate each other's new session ID.
+     * Failures show no error, since the balances already loaded: the existing barcode cache is
+     * kept and the profile card stays empty.
      */
-    private fun refreshBarcodeData() {
-        viewModelScope.launch { getAccountRepository.refreshBarcodeData() }
+    private fun refreshBarcodeAndProfileData() {
+        viewModelScope.launch {
+            getAccountRepository.refreshBarcodeData()
+            if (userRepository.userProfileFlow.value == null) {
+                userRepository.refreshProfile()
+            }
+        }
+    }
+
+    /**
+     * The dining barcode, regenerated every [BARCODE_REFRESH_INTERVAL] while collected. Cold:
+     * collect it only while the barcode is on screen. Uses the cached credentials, so it works
+     * offline, and updates when a refresh caches new ones.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val barcodeUiState: Flow<BarcodeUiState> = getAccountRepository.barcodeCredentialsFlow
+        .distinctUntilChanged()
+        .flatMapLatest { credentials ->
+            if (credentials == null) {
+                flowOf<BarcodeUiState>(BarcodeUiState.Unavailable)
+            } else {
+                flow {
+                    while (true) {
+                        emit(generateBarcode(credentials))
+                        delay(BARCODE_REFRESH_INTERVAL)
+                    }
+                }
+            }
+        }
+
+    private fun generateBarcode(credentials: BarcodeCredentials): BarcodeUiState = try {
+        BarcodeUiState.Ready(
+            BarcodeGenerator.generateBarcode(
+                seedHex = credentials.barcodeSeed,
+                cashlessKey = credentials.patronId,
+                timestamp = Instant.now().epochSecond
+            )
+        )
+    } catch (_: IllegalArgumentException) {
+        BarcodeUiState.Unavailable
     }
 }
