@@ -936,7 +936,6 @@ fun EateryHeader(eatery: Eatery, isFavorite: Boolean, onFavoriteClick: () -> Uni
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            // Minimum, not fixed: the title grows with the system font size.
             .heightIn(min = 40.dp)
     ) {
         Text(

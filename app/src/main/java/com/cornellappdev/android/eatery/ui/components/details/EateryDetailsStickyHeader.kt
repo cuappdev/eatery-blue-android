@@ -113,7 +113,6 @@ fun EateryDetailsStickyHeader(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // Minimum, not fixed: the tabs grow with the system font size.
                         .heightIn(min = 34.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     state = rowState
