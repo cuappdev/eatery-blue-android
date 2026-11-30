@@ -5,9 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -112,15 +113,13 @@ fun EateryDetailsStickyHeader(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp),
+                        // Minimum, not fixed: the tabs grow with the system font size.
+                        .heightIn(min = 34.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     state = rowState
                 ) {
                     item {
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(16.dp)
-                        )
+                        Spacer(modifier = Modifier.width(16.dp))
                     }
 
                     nextEvent?.menu?.forEach { category ->
@@ -132,20 +131,12 @@ fun EateryDetailsStickyHeader(
                             ) { onItemClick(categoryIndex) }
                         }
                         item {
-                            Spacer(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .width(10.dp)
-                            )
+                            Spacer(modifier = Modifier.width(10.dp))
                         }
                     }
 
                     item {
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(6.dp)
-                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
                 }
             }
@@ -175,16 +166,12 @@ fun CategoryItem(
     )
 
     Surface(
-        modifier = Modifier
-            .fillMaxHeight()
-            .clickable(onClick = onItemClick),
+        modifier = Modifier.clickable(onClick = onItemClick),
         shape = RoundedCornerShape(100),
         color = backgroundColor
     ) {
         Text(
-            modifier = Modifier
-                .height(180.dp)
-                .padding(vertical = 8.dp, horizontal = 10.dp),
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
             text = name,
             color = textColor,
             style = TextStyle(
