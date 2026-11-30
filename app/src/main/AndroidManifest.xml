@@ -62,8 +62,9 @@
                 android:value="" />
         </activity>
 
+        <!-- Must not share MainActivity's name: changeIcon() disables the aliases it isn't using. -->
         <activity-alias
-            android:name=".MainActivity"
+            android:name=".MainActivityDefault"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_default"
@@ -170,6 +171,14 @@
             </intent-filter>
         </service>
 
+        <!-- Starts the process after an app update so EateryBlueApplication can repair the icon state. -->
+        <receiver
+            android:name=".util.AppIconRepairReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 
