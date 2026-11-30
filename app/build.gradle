@@ -13,7 +13,11 @@ secretsProperties.load(new FileInputStream(secretsPropertiesFile))
 
 android {
     namespace = 'com.cornellappdev.android.eatery'
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.cornellappdev.android.eatery"
