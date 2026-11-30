@@ -118,7 +118,7 @@ fun AccountPage(
         onBarcodeClicked = { showBarcodeSheet = true },
     )
 
-    if (showBarcodeSheet) {
+    if (showBarcodeSheet && userProfile != null) {
         ModalBottomSheet(
             onDismissRequest = { showBarcodeSheet = false },
             sheetState = barcodeSheetState,
@@ -210,12 +210,15 @@ private fun AccountPageContent(
         // Adding or removing an item above the transactions header? Update
         // TRANSACTIONS_HEADER_INDEX.
         LazyColumn(state = innerListState) {
+            // Always emitted, even when empty, so TRANSACTIONS_HEADER_INDEX stays correct.
             item {
-                ProfileCard(
-                    userProfile = userProfile,
-                    onBarcodeClicked = onBarcodeClicked,
-                    modifier = Modifier.padding(16.dp)
-                )
+                if (userProfile != null) {
+                    ProfileCard(
+                        userProfile = userProfile,
+                        onBarcodeClicked = onBarcodeClicked,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
 
             item {
@@ -300,7 +303,7 @@ private fun AccountPageContent(
  */
 @Composable
 private fun ProfileCard(
-    userProfile: UserProfile?,
+    userProfile: UserProfile,
     onBarcodeClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -342,7 +345,7 @@ private fun ProfileCard(
  */
 @Composable
 private fun DiningBarcodeSheet(
-    userProfile: UserProfile?,
+    userProfile: UserProfile,
     barcodeUiState: BarcodeUiState,
     onClose: () -> Unit
 ) {
@@ -402,18 +405,18 @@ private fun DiningBarcodeSheet(
  */
 @Composable
 private fun ProfileSummary(
-    userProfile: UserProfile?,
+    userProfile: UserProfile,
     photoSize: Dp,
     spacing: Dp,
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         ProfilePicture(
-            photo = userProfile?.photo,
+            photo = userProfile.photo,
             modifier = Modifier.size(photoSize)
         )
         Column(modifier = Modifier.padding(start = spacing)) {
-            userProfile?.name?.let {
+            userProfile.name?.let {
                 Text(
                     text = it,
                     style = EateryBlueTypography.h5,
@@ -422,7 +425,7 @@ private fun ProfileSummary(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            userProfile?.email?.let {
+            userProfile.email?.let {
                 Text(
                     text = it,
                     style = EateryBlueTypography.subtitle2,
