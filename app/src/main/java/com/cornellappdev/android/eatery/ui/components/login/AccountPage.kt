@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,7 +81,6 @@ import com.cornellappdev.android.eatery.util.DualModePreview
 import com.cornellappdev.android.eatery.util.EateryPreview
 import com.cornellappdev.android.eatery.util.Pdf417Encoder
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -96,8 +96,8 @@ fun AccountPage(
     filterText: String,
     onQueryChanged: (String) -> Unit,
     updateAccountFilter: (TransactionAccountType) -> Unit,
-    userProfile: UserProfile = UserProfile(),
-    barcodeUiState: Flow<BarcodeUiState> = flowOf(BarcodeUiState.Unavailable),
+    userProfile: UserProfile?,
+    barcodeUiState: Flow<BarcodeUiState>,
 ) {
     val modalBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -192,7 +192,7 @@ private fun AccountPageContent(
     setFilterText: (String) -> Unit,
     filteredTransactions: List<DisplayTransaction>,
     setSheetContent: (BottomSheetContent) -> Unit,
-    userProfile: UserProfile = UserProfile(),
+    userProfile: UserProfile?,
     onBarcodeClicked: () -> Unit = {}
 ) {
     val innerListState = rememberLazyListState()
@@ -300,7 +300,7 @@ private fun AccountPageContent(
  */
 @Composable
 private fun ProfileCard(
-    userProfile: UserProfile,
+    userProfile: UserProfile?,
     onBarcodeClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -311,32 +311,7 @@ private fun ProfileCard(
             .background(currentColors.backgroundSecondary)
             .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ProfilePicture(
-                photo = userProfile.photo,
-                modifier = Modifier.size(64.dp)
-            )
-            Column(modifier = Modifier.padding(start = 16.dp)) {
-                userProfile.name?.let {
-                    Text(
-                        text = it,
-                        style = EateryBlueTypography.h5,
-                        color = currentColors.oppTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                userProfile.email?.let {
-                    Text(
-                        text = it,
-                        style = EateryBlueTypography.subtitle2,
-                        color = currentColors.oppTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        ProfileSummary(userProfile = userProfile, photoSize = 64.dp, spacing = 16.dp)
         Button(
             onClick = onBarcodeClicked,
             modifier = Modifier
@@ -367,7 +342,7 @@ private fun ProfileCard(
  */
 @Composable
 private fun DiningBarcodeSheet(
-    userProfile: UserProfile,
+    userProfile: UserProfile?,
     barcodeUiState: BarcodeUiState,
     onClose: () -> Unit
 ) {
@@ -407,39 +382,55 @@ private fun DiningBarcodeSheet(
                 .clip(RoundedCornerShape(8.dp))
                 .border(1.dp, currentColors.borderDefault, RoundedCornerShape(8.dp))
         ) {
-            Row(
+            ProfileSummary(
+                userProfile = userProfile,
+                photoSize = 40.dp,
+                spacing = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(currentColors.backgroundSecondary)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ProfilePicture(
-                    photo = userProfile.photo,
-                    modifier = Modifier.size(40.dp)
-                )
-                Column(modifier = Modifier.padding(start = 12.dp)) {
-                    userProfile.name?.let {
-                        Text(
-                            text = it,
-                            style = EateryBlueTypography.h5,
-                            color = currentColors.oppTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    userProfile.email?.let {
-                        Text(
-                            text = it,
-                            style = EateryBlueTypography.subtitle2,
-                            color = currentColors.oppTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
             DiningBarcode(barcodeUiState)
+        }
+    }
+}
+
+/**
+ * The user's profile picture beside their name and email, shown on [ProfileCard] and
+ * [DiningBarcodeSheet].
+ */
+@Composable
+private fun ProfileSummary(
+    userProfile: UserProfile?,
+    photoSize: Dp,
+    spacing: Dp,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        ProfilePicture(
+            photo = userProfile?.photo,
+            modifier = Modifier.size(photoSize)
+        )
+        Column(modifier = Modifier.padding(start = spacing)) {
+            userProfile?.name?.let {
+                Text(
+                    text = it,
+                    style = EateryBlueTypography.h5,
+                    color = currentColors.oppTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            userProfile?.email?.let {
+                Text(
+                    text = it,
+                    style = EateryBlueTypography.subtitle2,
+                    color = currentColors.oppTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

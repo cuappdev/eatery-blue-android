@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -50,7 +49,7 @@ class LoginViewModel @Inject constructor(
         val accountFilter: TransactionAccountType = TransactionAccountType.BRBS,
         val filterText: String = "",
         val filteredTransactions: List<DisplayTransaction> = emptyList(),
-        val userProfile: UserProfile = UserProfile(),
+        val userProfile: UserProfile? = null,
         val error: NetworkUiError? = null
     )
 
@@ -209,32 +208,29 @@ class LoginViewModel @Inject constructor(
         when (val result = userRepository.getFinancials()) {
             is Result.Success -> {
                 onNetworkSuccess()
-                refreshProfileAndBarcodeData()
+                refreshBarcodeAndProfileData()
             }
             is Result.Error -> onNetworkFailure(NetworkAction.GetFinancials, result.error)
         }
     }
 
     /**
-     * Loads the user's name, email, and photo if they aren't loaded yet, then refreshes the cached
-     * barcode data so the barcode can be generated offline later. Runs after financials so it
-     * doesn't hold up the balances.
-     *
-     * The profile stays in [UserRepository] until logout, so it's fetched once per login rather
-     * than on every visit to this screen. Logging out clears it, so the next account fetches its
-     * own.
+     * Refreshes the cached barcode data so the barcode can be generated offline later, then loads
+     * the user's name, email, and photo if they aren't loaded yet. Runs after financials so it
+     * doesn't hold up the balances. The barcode goes first because the profile request is slower
+     * and, on first login, nothing is cached for the barcode yet.
      *
      * Each request renews the GET session if it has expired, so they run one after the other:
      * run at once, both could renew the session and invalidate each other's new session ID.
-     * Failures show no error, since the balances already loaded: the profile card stays empty and
-     * the existing barcode cache is kept.
+     * Failures show no error, since the balances already loaded: the existing barcode cache is
+     * kept and the profile card stays empty.
      */
-    private fun refreshProfileAndBarcodeData() {
+    private fun refreshBarcodeAndProfileData() {
         viewModelScope.launch {
-            if (userRepository.userProfileFlow.value == UserProfile()) {
-                userRepository.getProfile()
-            }
             getAccountRepository.refreshBarcodeData()
+            if (userRepository.userProfileFlow.value == null) {
+                userRepository.refreshProfile()
+            }
         }
     }
 
@@ -258,7 +254,6 @@ class LoginViewModel @Inject constructor(
                 }
             }
         }
-        .onStart { emit(BarcodeUiState.Loading) }
 
     private fun generateBarcode(credentials: BarcodeCredentials): BarcodeUiState = try {
         BarcodeUiState.Ready(

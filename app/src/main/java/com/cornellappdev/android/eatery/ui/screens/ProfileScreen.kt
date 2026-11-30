@@ -73,8 +73,8 @@ private fun ProfileScreenContent(
     filteredTransactions: List<DisplayTransaction>,
     onQueryChanged: (String) -> Unit,
     updateAccountFilter: (TransactionAccountType) -> Unit,
-    userProfile: UserProfile = UserProfile(),
-    barcodeUiState: Flow<BarcodeUiState> = flowOf(BarcodeUiState.Unavailable)
+    userProfile: UserProfile?,
+    barcodeUiState: Flow<BarcodeUiState>
 ) {
     Box(
         modifier = Modifier
@@ -122,7 +122,10 @@ private fun ProfileScreenLoginPreview() = EateryPreview {
         onSettingsClicked = {},
         filteredTransactions = emptyList(),
         onQueryChanged = {},
-        updateAccountFilter = {}
+        updateAccountFilter = {},
+        // Logged out, so there's no profile or barcode yet.
+        userProfile = null,
+        barcodeUiState = flowOf(BarcodeUiState.Unavailable)
     )
 }
 
@@ -156,7 +159,9 @@ private fun ProfileScreenAccountPreview() = EateryPreview {
         ),
         onQueryChanged = {},
         updateAccountFilter = {},
-        userProfile = UserProfile(name = "Wonjin Eum", email = "we46@cornell.edu")
+        userProfile = UserProfile(name = "Wonjin Eum", email = "we46@cornell.edu"),
+        // The barcode sheet starts closed, so the preview never shows this.
+        barcodeUiState = flowOf(BarcodeUiState.Unavailable)
     )
 }
 

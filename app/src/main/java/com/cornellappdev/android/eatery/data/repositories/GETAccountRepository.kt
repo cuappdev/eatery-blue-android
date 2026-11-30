@@ -43,14 +43,26 @@ class GETAccountRepository @Inject constructor(
     }
 
     /**
+     * Gets a new GET session with the saved PIN, for retrying a request whose session expired.
+     *
+     * @throws IllegalStateException if no PIN is saved or the refresh fails
+     */
+    suspend fun renewSession() {
+        val pin = getPin() ?: throw IllegalStateException("PIN not available")
+        if (refreshLogin(pin = pin) is Result.Error) {
+            throw IllegalStateException("refreshLogin failed")
+        }
+    }
+
+    /**
      * Fetches the barcode seed and patron ID and caches them for offline barcode generation.
      * Refreshes the GET session and retries once if the first request fails.
      *
      * Only real values from the backend are stored: a missing or blank field leaves the cached
      * value as it was rather than being replaced with a placeholder. The patron ID is missing
      * when the account has no transactions yet. The response is dropped if the user logged out or
-     * linked another account while the request was in flight. Read the result with
-     * [getCachedBarcodeCredentials].
+     * linked another account while the request was in flight. Read the result from
+     * [barcodeCredentialsFlow].
      */
     suspend fun refreshBarcodeData(): Result<Unit> = resultOfNetworkCall {
         var sessionId = getSessionId().orEmpty()
@@ -59,9 +71,7 @@ class GETAccountRepository @Inject constructor(
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
-            val pin = getPin() ?: throw IllegalStateException("PIN not available")
-            val refreshResult = refreshLogin(pin = pin)
-            if (refreshResult is Result.Error) throw IllegalStateException("refreshLogin failed")
+            renewSession()
             sessionId = getSessionId().orEmpty()
             networkApi.getBarcode(SessionID(sessionId))
         }
@@ -72,13 +82,6 @@ class GETAccountRepository @Inject constructor(
             patronId = response.patronId?.takeIf { it.isNotBlank() }
         )
     }
-
-    /**
-     * Returns the cached barcode credentials without a network call, so it works offline.
-     * Null if they haven't been fetched for the current GET account.
-     */
-    suspend fun getCachedBarcodeCredentials(): BarcodeCredentials? =
-        barcodeCredentialsFlow.firstOrNull()
 
     /**
      * Emits the cached barcode credentials whenever they change, or null when none are cached
