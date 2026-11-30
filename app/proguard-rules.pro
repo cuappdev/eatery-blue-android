@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Protobuf lite (proto DataStore) reads message fields by name via reflection,
+# so R8 must not rename or remove them.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}
+
+# Moshi parses the network models with KotlinJsonAdapterFactory (reflection; there's no Moshi
+# codegen), and ReportAdapter serializes ReportSendBody with Gson. Both need the models' real
+# field names, constructors, and Kotlin metadata, so keep everything in data.models.
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-keep class kotlin.Metadata { *; }
+-keep class com.cornellappdev.android.eatery.data.models.** { *; }
