@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,6 +106,7 @@ import com.cornellappdev.android.eatery.ui.components.home.BottomSheetContent
 import com.cornellappdev.android.eatery.ui.components.home.EateryDetailLoadingScreen
 import com.cornellappdev.android.eatery.ui.components.settings.Issue
 import com.cornellappdev.android.eatery.ui.components.settings.ReportBottomSheet
+import com.cornellappdev.android.eatery.ui.haptics.rememberEateryHaptics
 import com.cornellappdev.android.eatery.ui.theme.EateryBlueTypography
 import com.cornellappdev.android.eatery.ui.theme.colorInterp
 import com.cornellappdev.android.eatery.ui.theme.currentColors
@@ -428,8 +430,12 @@ fun EateryDetailScreenContent(
                                     }
 
 
+                                    val haptics = rememberEateryHaptics()
                                     Button(
-                                        onClick = onToggleFavorite,
+                                        onClick = {
+                                            haptics.favoriteToggled()
+                                            onToggleFavorite()
+                                        },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(top = 40.dp, end = 16.dp)
@@ -705,6 +711,21 @@ fun EateryDetailScreenContent(
                                 }
                             }
 
+                            eatery.shortAbout?.takeIf { it.isNotBlank() }?.let { shortAbout ->
+                                item {
+                                    Text(
+                                        text = shortAbout,
+                                        modifier = Modifier.padding(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            bottom = 16.dp
+                                        ),
+                                        style = EateryBlueTypography.body2,
+                                        color = currentColors.textSecondary
+                                    )
+                                }
+                            }
+
                             item {
                                 Spacer(
                                     modifier = Modifier
@@ -926,14 +947,14 @@ private fun LazyListScope.menuHeadingItem(
 
 @Composable
 fun EateryHeader(eatery: Eatery, isFavorite: Boolean, onFavoriteClick: () -> Unit) {
+    val haptics = rememberEateryHaptics()
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .heightIn(min = 40.dp)
     ) {
         Text(
             modifier = Modifier
-                .height(26.dp)
                 .widthIn(0.dp, 280.dp)
                 .align(Alignment.Center),
             textAlign = TextAlign.Center,
@@ -948,7 +969,10 @@ fun EateryHeader(eatery: Eatery, isFavorite: Boolean, onFavoriteClick: () -> Uni
         )
 
         Button(
-            onClick = onFavoriteClick,
+            onClick = {
+                haptics.favoriteToggled()
+                onFavoriteClick()
+            },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp)

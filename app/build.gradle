@@ -13,14 +13,18 @@ secretsProperties.load(new FileInputStream(secretsPropertiesFile))
 
 android {
     namespace = 'com.cornellappdev.android.eatery'
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.cornellappdev.android.eatery"
         minSdk = 28
         targetSdk = 37
-        versionCode = 81
-        versionName = "1.5.1"
+        versionCode = 82
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -37,7 +41,7 @@ android {
             buildConfigField("boolean", "ENABLE_NOTIFICATIONS", "true")
         }
         release {
-            minifyEnabled = false
+            minifyEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             buildConfigField("String", "BACKEND_URL", secretsProperties['PROD_ENDPOINT'])
             buildConfigField("boolean", "ENABLE_NOTIFICATIONS", "true")
@@ -126,6 +130,9 @@ dependencies {
     // In-app Updates
     implementation libs.play.app.update
     implementation libs.play.app.update.ktx
+
+    // Barcode rendering
+    implementation libs.zxing.core
 }
 
 protobuf {

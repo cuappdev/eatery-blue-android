@@ -1,6 +1,7 @@
 package com.cornellappdev.android.eatery.data
 
 import com.cornellappdev.android.eatery.data.models.AuthTokens
+import com.cornellappdev.android.eatery.data.models.BarcodeResponse
 import com.cornellappdev.android.eatery.data.models.DeviceId
 import com.cornellappdev.android.eatery.data.models.Eatery
 import com.cornellappdev.android.eatery.data.models.FavoriteEatery
@@ -16,6 +17,7 @@ import com.cornellappdev.android.eatery.data.models.NotificationIds
 import com.cornellappdev.android.eatery.data.models.RefreshRequest
 import com.cornellappdev.android.eatery.data.models.ReportSendBody
 import com.cornellappdev.android.eatery.data.models.SessionID
+import com.cornellappdev.android.eatery.data.models.UserProfileResponse
 import com.cornellappdev.android.eatery.data.models.UserSettings
 import com.cornellappdev.android.eatery.data.models.UserSettingsUpdate
 import retrofit2.http.Body
@@ -114,6 +116,18 @@ interface NetworkApi {
     suspend fun getFinancials(
         @Body sessionId: SessionID
     ): Financials
+
+    /** Barcode seed and patron ID for generating the GET barcode. Never log the response. */
+    @POST("/financials/barcode")
+    suspend fun getBarcode(
+        @Body sessionId: SessionID
+    ): BarcodeResponse
+
+    /** The user's name, email, and photo. Never cache or log the response. */
+    @POST("/users/get-profile")
+    suspend fun getProfile(
+        @Body sessionId: SessionID
+    ): UserProfileResponse
 
     @GET("/users/favorites/matches")
     suspend fun getFavoriteMatches(): List<Match>

@@ -1,9 +1,13 @@
 package com.cornellappdev.android.eatery.data.repositories
 
 import com.cornellappdev.android.eatery.data.NetworkApi
+import com.cornellappdev.android.eatery.data.models.BarcodeCredentials
 import com.cornellappdev.android.eatery.data.models.LoginPIN
 import com.cornellappdev.android.eatery.data.models.LoginRequest
 import com.cornellappdev.android.eatery.data.models.Result
+import com.cornellappdev.android.eatery.data.models.SessionID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,6 +19,8 @@ class GETAccountRepository @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository
 ) {
     suspend fun linkGETAccount(sessionId: String): Result<Unit> {
+        // The new session may belong to a different GET account, so never reuse its barcode.
+        clearBarcodeData()
         userPreferencesRepository.setSessionId(sessionId)
         val pin = Random.nextInt(10000)
         userPreferencesRepository.setPin(pin)
@@ -36,6 +42,56 @@ class GETAccountRepository @Inject constructor(
         userPreferencesRepository.setSessionId(newSessionId)
     }
 
+    /**
+     * Gets a new GET session with the saved PIN, for retrying a request whose session expired.
+     *
+     * @throws IllegalStateException if no PIN is saved or the refresh fails
+     */
+    suspend fun renewSession() {
+        val pin = getPin() ?: throw IllegalStateException("PIN not available")
+        if (refreshLogin(pin = pin) is Result.Error) {
+            throw IllegalStateException("refreshLogin failed")
+        }
+    }
+
+    /**
+     * Fetches the barcode seed and patron ID and caches them for offline barcode generation.
+     * Refreshes the GET session and retries once if the first request fails.
+     *
+     * Only real values from the backend are stored: a missing or blank field leaves the cached
+     * value as it was rather than being replaced with a placeholder. The patron ID is missing
+     * when the account has no transactions yet. The response is dropped if the user logged out or
+     * linked another account while the request was in flight. Read the result from
+     * [barcodeCredentialsFlow].
+     */
+    suspend fun refreshBarcodeData(): Result<Unit> = resultOfNetworkCall {
+        var sessionId = getSessionId().orEmpty()
+        val response = try {
+            networkApi.getBarcode(SessionID(sessionId))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            renewSession()
+            sessionId = getSessionId().orEmpty()
+            networkApi.getBarcode(SessionID(sessionId))
+        }
+
+        userPreferencesRepository.setBarcodeDataIfSessionMatches(
+            sessionId = sessionId,
+            barcodeSeed = response.barcodeSeed?.takeIf { it.isNotBlank() },
+            patronId = response.patronId?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    /**
+     * Emits the cached barcode credentials whenever they change, or null when none are cached
+     * for the current GET account. Works offline.
+     */
+    val barcodeCredentialsFlow: Flow<BarcodeCredentials?> =
+        userPreferencesRepository.barcodeCredentialsFlow
+
+    suspend fun clearBarcodeData() = userPreferencesRepository.clearBarcodeData()
+
     suspend fun getSessionId(): String? = userPreferencesRepository.sessionIdFlow.firstOrNull()
 
     suspend fun getPin(): Int? = userPreferencesRepository.pinFlow.firstOrNull()
@@ -49,5 +105,3 @@ class GETAccountRepository @Inject constructor(
         userPreferencesRepository.isLoggedInFlow.firstOrNull() ?: false
 
 }
-
-

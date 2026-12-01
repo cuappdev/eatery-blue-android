@@ -127,12 +127,20 @@
     <string name="account_title">Account</string>
     <string name="account_meal_plan">Meal Plan</string>
     <string name="account_type_meal_swipes">Meal Swipes</string>
+    <string name="account_meal_swipes_unlimited">Unlimited</string>
+    <string name="account_meal_swipes_remaining_week">%d remaining this week</string>
+    <string name="account_meal_swipes_remaining_semester">%d remaining this semester</string>
+    <string name="account_meal_swipes_remaining">%d remaining</string>
     <string name="account_type_big_red_bucks">Big Red Bucks</string>
     <string name="account_type_city_bucks">City Bucks</string>
     <string name="account_type_laundry">Laundry</string>
     <string name="account_search_transactions_placeholder">Search for transactions…</string>
     <string name="account_past_30_days">Past 30 Days</string>
     <string name="account_show_transactions">Show transactions</string>
+    <string name="account_barcode">Barcode</string>
+    <string name="account_dining_barcode">Dining Barcode</string>
+    <string name="account_barcode_unavailable">Sorry, barcode unavailable right now. Please try again later!</string>
+    <string name="a11y_profile_picture">Profile picture</string>
     <string name="a11y_change_account_type">Change account type</string>
 
     <string name="permission_location_message">Location permissions are necessary to show you eateries that are the closest to you!</string>
@@ -144,6 +152,9 @@
     <string name="home_error_title">Hmm, no chow here (yet).</string>
     <string name="home_error_description">We ran into an issue loading this page. Check your connection or try reloading the page.</string>
     <string name="home_error_try_again">Try Again</string>
+    <string name="connection_error_title">Couldn’t load the latest data</string>
+    <string name="connection_error_description">Check your connection and try again.</string>
+    <string name="connection_error_retry">Retry</string>
     <string name="a11y_list_view">List View</string>
     <string name="a11y_grid_view">Grid View</string>
     <string name="all_eateries_title">All Eateries</string>
@@ -178,7 +189,6 @@
     <string name="search_recent_searches">Recent Searches</string>
 
     <string name="notifications_home_title">Notifications</string>
-    <string name="notifications_home_favorite_items">Favorite Items</string>
     <string name="notifications_home_empty">Nothing here…yet!</string>
     <string name="notifications_home_empty_description">When your favorite menu items are being served in a dining hall, it will show up here.</string>
     <string name="notifications_home_error">Something went wrong loading your notifications.</string>

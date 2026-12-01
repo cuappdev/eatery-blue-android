@@ -25,6 +25,7 @@ import com.cornellappdev.android.eatery.ui.theme.AppColorTheme
 import com.cornellappdev.android.eatery.ui.theme.ColorTheme
 import com.cornellappdev.android.eatery.ui.theme.rememberResolvedDarkMode
 import com.cornellappdev.android.eatery.util.LockScreenOrientation
+import com.cornellappdev.android.eatery.util.applyPendingIcon
 import com.cornellappdev.android.eatery.data.repositories.firstOrOnReadFailure
 import com.cornellappdev.android.eatery.notifications.NotificationPermissionChecker
 import com.cornellappdev.android.eatery.notifications.isNotificationTap
@@ -141,6 +142,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         unregisterFlexibleUpdateListener()
+        // Swapping launcher aliases closes the task launched through the old one, so only do it
+        // once the app is in the background.
+        if (!isChangingConfigurations) applyPendingIcon(this)
     }
 
     override fun onDestroy() {

@@ -41,6 +41,7 @@ object PreviewData {
             id = id,
             name = "Test Eatery",
             location = "Test Location",
+            shortAbout = "Salads, sandwiches, and flatbreads.",
         )
 
     fun compareMenusPreviewState(): CompareMenusPreviewState {

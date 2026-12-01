@@ -10,13 +10,20 @@ import com.cornellappdev.android.eatery.data.models.Result
 import com.cornellappdev.android.eatery.data.models.SessionID
 import com.cornellappdev.android.eatery.data.models.Transaction
 import com.cornellappdev.android.eatery.data.models.User
+import com.cornellappdev.android.eatery.data.models.UserProfile
 import com.cornellappdev.android.eatery.data.models.toTransactionAccountType
+import com.cornellappdev.android.eatery.data.models.toUserProfile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -54,6 +61,17 @@ class UserRepository @Inject constructor(
 
     /** Expose whether a user is currently logged in. Delegates to UserPreferencesRepository. */
     val isLoggedInFlow: Flow<Boolean> = userPreferencesRepository.isLoggedInFlow
+
+    private val _userProfile: MutableStateFlow<UserProfile?> = MutableStateFlow(null)
+
+    /**
+     * The logged-in user's name, email, and profile picture. Kept in memory only, since the
+     * backend asks that profile data not be cached. Null until it loads, and again after logout.
+     */
+    val userProfileFlow: StateFlow<UserProfile?> = _userProfile.asStateFlow()
+
+    /** Makes [refreshProfile]'s session check and write atomic with [logout]'s profile reset. */
+    private val profileMutex = Mutex()
 
     private val useLocalFavorites = BuildConfig.USE_LOCAL_FAVORITES
 
@@ -172,9 +190,7 @@ class UserRepository @Inject constructor(
                 sessionId = SessionID(getAccountRepository.getSessionId())
             )
         } catch (_: Exception) {
-            val pin = getAccountRepository.getPin() ?: throw IllegalStateException()
-            val refreshResult = getAccountRepository.refreshLogin(pin = pin)
-            if (refreshResult is Result.Error) throw IllegalStateException("refreshLogin failed")
+            getAccountRepository.renewSession()
             financials = networkApi.getFinancials(
                 sessionId = SessionID(getAccountRepository.getSessionId())
             )
@@ -198,10 +214,40 @@ class UserRepository @Inject constructor(
                         date = date,
                         location = transaction.location
                     )
-                } ?: emptyList()
-//            mealSwipes = financials.accounts?.mealSwipes
+                } ?: emptyList(),
+            mealSwipes = financials.accounts?.mealSwipes?.balance?.toInt(),
+            mealSwipePlan = financials.accounts?.mealSwipes?.planType
         )
         financials
+    }
+
+    /**
+     * Fetches the user's name, email, and photo and publishes them to [userProfileFlow]. If the
+     * GET session has expired (401), gets a new session with the saved PIN and tries once more,
+     * like [getFinancials].
+     *
+     * The profile is dropped if the user logged out or linked another account while the request
+     * was in flight, so a late response can't show the old account's profile, like
+     * [GETAccountRepository.refreshBarcodeData].
+     */
+    suspend fun refreshProfile(): Result<Unit> = resultOfNetworkCall {
+        var sessionId = getAccountRepository.getSessionId()
+        val response = try {
+            networkApi.getProfile(sessionId = SessionID(sessionId))
+        } catch (e: HttpException) {
+            if (e.code() != 401) throw e
+            getAccountRepository.renewSession()
+            sessionId = getAccountRepository.getSessionId()
+            networkApi.getProfile(sessionId = SessionID(sessionId))
+        }
+        val profile = withContext(Dispatchers.Default) { response.toUserProfile() }
+        // Under the lock, logout either already cleared the session, so the check fails, or
+        // hasn't reset the profile yet, so it resets it after this write.
+        profileMutex.withLock {
+            if (!sessionId.isNullOrEmpty() && getAccountRepository.getSessionId() == sessionId) {
+                _userProfile.value = profile
+            }
+        }
     }
 
     private fun String.toLocalDateTime(): LocalDateTime? {
@@ -217,7 +263,11 @@ class UserRepository @Inject constructor(
     suspend fun logout() {
         _loadedUser.value = null
         getAccountRepository.clearSessionId()
+        getAccountRepository.clearBarcodeData()
         getAccountRepository.setIsLoggedIn(false)
+        // After clearing the session, so a refreshProfile in flight either already wrote its
+        // profile, which this resets, or fails its session check.
+        profileMutex.withLock { _userProfile.value = null }
     }
 
     suspend fun hasOnboarded(): Boolean =

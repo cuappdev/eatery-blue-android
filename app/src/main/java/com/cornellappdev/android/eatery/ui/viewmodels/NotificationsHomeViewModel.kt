@@ -6,9 +6,12 @@ import com.cornellappdev.android.eatery.data.models.HubNotification
 import com.cornellappdev.android.eatery.data.models.Result
 import com.cornellappdev.android.eatery.data.repositories.NotificationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -17,7 +20,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed class NotificationsHomeViewState {
-    data class Loaded(val notifications: List<HubNotification>) : NotificationsHomeViewState()
+    /** [showConnectionError] is set when [notifications] are cached but the latest fetch failed. */
+    data class Loaded(
+        val notifications: List<HubNotification>,
+        val showConnectionError: Boolean = false,
+    ) : NotificationsHomeViewState()
     data object Loading : NotificationsHomeViewState()
     data object Error : NotificationsHomeViewState()
 }
@@ -42,6 +49,11 @@ class NotificationsHomeViewModel @Inject constructor(
     /** True only while a pull-to-refresh is in flight, so the initial load keeps its shimmer. */
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
+    private val _refreshSucceeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits once each time a pull-to-refresh succeeds. */
+    val refreshSucceeded: SharedFlow<Unit> = _refreshSucceeded.asSharedFlow()
+
     val uiState: StateFlow<NotificationsHomeViewState> = combine(
         notificationRepository.notificationsFlow,
         unreadThisVisit,
@@ -53,7 +65,10 @@ class NotificationsHomeViewModel @Inject constructor(
         }
         when {
             // Cached notifications (fetched by Home) take priority over loading/error states.
-            notifications.isNotEmpty() -> NotificationsHomeViewState.Loaded(notifications)
+            notifications.isNotEmpty() -> NotificationsHomeViewState.Loaded(
+                notifications,
+                showConnectionError = error
+            )
             loading -> NotificationsHomeViewState.Loading
             error -> NotificationsHomeViewState.Error
             else -> NotificationsHomeViewState.Loaded(emptyList())
@@ -71,23 +86,22 @@ class NotificationsHomeViewModel @Inject constructor(
     fun refresh() = viewModelScope.launch {
         hasError.value = false
         isLoading.value = true
-
-        if (notificationRepository.fetchNotifications() is Result.Error) {
-            hasError.value = true
-        } else {
-            markUnreadAsRead()
-        }
-
+        fetchNotifications()
         isLoading.value = false
     }
 
-    /** Keeps the current list on screen; a failure leaves it unchanged. */
+    /** Keeps the current list on screen; a failure shows the connection error over it. */
     fun pullToRefresh() = viewModelScope.launch {
         _isRefreshing.value = true
-        if (notificationRepository.fetchNotifications() is Result.Success) {
-            markUnreadAsRead()
-        }
+        if (fetchNotifications()) _refreshSucceeded.tryEmit(Unit)
         _isRefreshing.value = false
+    }
+
+    private suspend fun fetchNotifications(): Boolean {
+        val succeeded = notificationRepository.fetchNotifications() is Result.Success
+        hasError.value = !succeeded
+        if (succeeded) markUnreadAsRead()
+        return succeeded
     }
 
     /** Opening the hub marks notifications read. On failure the next visit retries. */

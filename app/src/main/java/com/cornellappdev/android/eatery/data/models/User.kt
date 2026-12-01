@@ -55,7 +55,8 @@ data class User(
     @Json(name = "city_bucks_balance") val cityBucksBalance: Double? = null,
     @Json(name = "laundry_balance") val laundryBalance: Double? = 0.0,
     @Json(name = "transactions") val transactions: List<Transaction> = emptyList(),
-    @Json(name = "meal_swipes") val mealSwipes: Int? = null // todo - backend should make this
+    @Json(name = "meal_swipes") val mealSwipes: Int? = null,
+    val mealSwipePlan: MealSwipePlan? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -74,6 +75,25 @@ data class SessionID(
     @Json(name = "sessionId") val sessionId: String? = null
 )
 
+/**
+ * Response from `POST /financials/barcode`. [patronId] is null when the user has no GET
+ * transactions yet, since the backend reads it from the most recent one.
+ */
+@JsonClass(generateAdapter = true)
+data class BarcodeResponse(
+    @Json(name = "barcodeSeed") val barcodeSeed: String? = null,
+    @Json(name = "patronId") val patronId: String? = null
+)
+
+/**
+ * The cached values needed to generate the GET barcode offline with
+ * [com.cornellappdev.android.eatery.util.BarcodeGenerator]. Both are payment credentials.
+ */
+data class BarcodeCredentials(
+    val barcodeSeed: String,
+    val patronId: String
+)
+
 @JsonClass(generateAdapter = true)
 data class Financials(
     @Json(name = "accounts") val accounts: Accounts? = null,
@@ -85,7 +105,8 @@ data class Financials(
 data class Accounts(
     @Json(name = "brb") val brbBalance: Account? = null,
     @Json(name = "city_bucks") val cityBucksBalance: Account? = null,
-    @Json(name = "laundry") val laundryBalance: Account? = null
+    @Json(name = "laundry") val laundryBalance: Account? = null,
+    @Json(name = "meal_swipes") val mealSwipes: MealSwipesAccount? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -93,6 +114,19 @@ data class Account(
     @Json(name = "name") val name: String? = null,
     @Json(name = "balance") val balance: Double? = null
 )
+
+/**
+ * Meal swipe account from the backend. [plan] is one of "unlimited", "weekly", or "semester";
+ * [balance] is null for unlimited plans.
+ */
+@JsonClass(generateAdapter = true)
+data class MealSwipesAccount(
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "plan") val plan: String? = null,
+    @Json(name = "balance") val balance: Double? = null
+) {
+    val planType: MealSwipePlan? get() = MealSwipePlan.from(plan)
+}
 
 @JsonClass(generateAdapter = true)
 data class TransactionResponse(

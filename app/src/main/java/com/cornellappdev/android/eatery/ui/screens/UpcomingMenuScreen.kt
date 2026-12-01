@@ -348,30 +348,35 @@ private fun UpcomingLazyColumn(
     filterRow: @Composable () -> Unit,
     content: LazyListScope.() -> Unit
 ) {
-    LazyColumn(
-        state = innerListState, modifier = Modifier
+    Column(
+        modifier = Modifier
             .fillMaxSize()
             .background(color = currentColors.backgroundDefault)
     ) {
-        stickyHeader {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(currentColors.backgroundDefault)
-            ) {
-                upcomingMenuHeader()
+        upcomingMenuHeader()
+        LazyColumn(
+            state = innerListState,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                calendarWeekSelector()
             }
+            // Keep the filters pinned below the header while the menus scroll.
+            stickyHeader {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(currentColors.backgroundDefault)
+                        .padding(vertical = 8.dp)
+                ) {
+                    filterRow()
+                }
+            }
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            content()
         }
-        item {
-            calendarWeekSelector()
-        }
-        item {
-            filterRow()
-        }
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-        content()
     }
 }
 

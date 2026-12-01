@@ -2,14 +2,18 @@ package com.cornellappdev.android.eatery.ui.components.login
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,28 +43,45 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cornellappdev.android.eatery.R
 import com.cornellappdev.android.eatery.data.models.AccountBalances
+import com.cornellappdev.android.eatery.data.models.MealSwipePlan
 import com.cornellappdev.android.eatery.data.models.TransactionAccountType
+import com.cornellappdev.android.eatery.data.models.UserProfile
 import com.cornellappdev.android.eatery.ui.components.general.SearchBar
 import com.cornellappdev.android.eatery.ui.components.home.BottomSheetContent
 import com.cornellappdev.android.eatery.ui.theme.EateryBlueTypography
 import com.cornellappdev.android.eatery.ui.theme.currentColors
+import com.cornellappdev.android.eatery.ui.viewmodels.state.BarcodeUiState
 import com.cornellappdev.android.eatery.ui.viewmodels.state.DisplayTransaction
 import com.cornellappdev.android.eatery.util.DualModePreview
 import com.cornellappdev.android.eatery.util.EateryPreview
+import com.cornellappdev.android.eatery.util.Pdf417Encoder
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @OptIn(
@@ -73,10 +95,15 @@ fun AccountPage(
     filteredTransactions: List<DisplayTransaction>,
     filterText: String,
     onQueryChanged: (String) -> Unit,
-    updateAccountFilter: (TransactionAccountType) -> Unit
+    updateAccountFilter: (TransactionAccountType) -> Unit,
+    userProfile: UserProfile?,
+    barcodeUiState: Flow<BarcodeUiState>,
 ) {
     val modalBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
+    val barcodeSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showBarcodeSheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var sheetContent by remember { mutableStateOf(BottomSheetContent.ACCOUNT_TYPE) }
     AccountPageContent(
         onSettingsClicked,
@@ -87,7 +114,32 @@ fun AccountPage(
         setFilterText = onQueryChanged,
         filteredTransactions,
         setSheetContent = { sheetContent = it },
+        userProfile = userProfile,
+        onBarcodeClicked = { showBarcodeSheet = true },
     )
+
+    if (showBarcodeSheet && userProfile != null) {
+        ModalBottomSheet(
+            onDismissRequest = { showBarcodeSheet = false },
+            sheetState = barcodeSheetState,
+            containerColor = currentColors.backgroundDefault,
+            contentColor = currentColors.textPrimary,
+            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+            dragHandle = null
+        ) {
+            // Collected only while the sheet is open, so the barcode refreshes only then.
+            val barcode by barcodeUiState.collectAsStateWithLifecycle(BarcodeUiState.Loading)
+            DiningBarcodeSheet(
+                userProfile = userProfile,
+                barcodeUiState = barcode,
+                onClose = {
+                    scope.launch { barcodeSheetState.hide() }.invokeOnCompletion {
+                        if (!barcodeSheetState.isVisible) showBarcodeSheet = false
+                    }
+                }
+            )
+        }
+    }
 
     if (showBottomSheet) {
         ModalBottomSheet(
@@ -123,6 +175,13 @@ fun AccountPage(
     }
 }
 
+/**
+ * Position of the sticky transactions header in the account list, after the profile card, its
+ * spacer, the balances and their spacer. Once it reaches the top the balances have scrolled off,
+ * so the page header switches to the compact title.
+ */
+private const val TRANSACTIONS_HEADER_INDEX = 4
+
 @Composable
 private fun AccountPageContent(
     onSettingsClicked: () -> Unit,
@@ -132,17 +191,45 @@ private fun AccountPageContent(
     filterText: String,
     setFilterText: (String) -> Unit,
     filteredTransactions: List<DisplayTransaction>,
-    setSheetContent: (BottomSheetContent) -> Unit
+    setSheetContent: (BottomSheetContent) -> Unit,
+    userProfile: UserProfile?,
+    onBarcodeClicked: () -> Unit = {}
 ) {
     val innerListState = rememberLazyListState()
-    val isFirstVisible by remember { derivedStateOf { innerListState.firstVisibleItemIndex > 1 } }
+    val isFirstVisible by remember {
+        derivedStateOf {
+            innerListState.firstVisibleItemIndex >= TRANSACTIONS_HEADER_INDEX
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(currentColors.backgroundDefault)
     ) {
         AccountPageHeader(isFirstVisible, onSettingsClicked)
+        // Adding or removing an item above the transactions header? Update
+        // TRANSACTIONS_HEADER_INDEX.
         LazyColumn(state = innerListState) {
+            // Always emitted, even when empty, so TRANSACTIONS_HEADER_INDEX stays correct.
+            item {
+                if (userProfile != null) {
+                    ProfileCard(
+                        userProfile = userProfile,
+                        onBarcodeClicked = onBarcodeClicked,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+
+            item {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(currentColors.accentPrimary)
+                )
+            }
+
             item {
                 (Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Column {
@@ -152,13 +239,10 @@ private fun AccountPageContent(
                             modifier = Modifier.padding(top = 16.dp),
                             color = currentColors.textPrimary
                         )
-                        accountTypeBalance.mealSwipes?.let {
-                            AccountBalanceRow(
-                                accountName = stringResource(TransactionAccountType.MEAL_SWIPES.displayNameRes()),
-                                swipes = it
-                            )
-                        }
-                        HorizontalDivider(color = currentColors.accentPrimary, thickness = 1.dp)
+                        MealSwipesRow(
+                            plan = accountTypeBalance.mealSwipePlan,
+                            swipes = accountTypeBalance.mealSwipes
+                        )
                         accountTypeBalance.brbBalance?.let {
                             AccountBalanceRow(
                                 accountName = stringResource(TransactionAccountType.BRBS.displayNameRes()),
@@ -209,6 +293,215 @@ private fun AccountPageContent(
                     isMealSwipes = accountFilter == TransactionAccountType.MEAL_SWIPES
                 )
             }
+        }
+    }
+}
+
+/**
+ * Card at the top of the Account page showing the user's profile picture, name, and email,
+ * plus a button to show their barcode.
+ */
+@Composable
+private fun ProfileCard(
+    userProfile: UserProfile,
+    onBarcodeClicked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(currentColors.backgroundSecondary)
+            .padding(16.dp)
+    ) {
+        ProfileSummary(userProfile = userProfile, photoSize = 64.dp, spacing = 16.dp)
+        Button(
+            onClick = onBarcodeClicked,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentColors.backgroundDefault,
+                contentColor = currentColors.textPrimary
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.QrCodeScanner,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(R.string.account_barcode),
+                style = EateryBlueTypography.button,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Bottom sheet showing the user's dining barcode beneath their name and email.
+ */
+@Composable
+private fun DiningBarcodeSheet(
+    userProfile: UserProfile,
+    barcodeUiState: BarcodeUiState,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 32.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.account_dining_barcode),
+                style = EateryBlueTypography.h4,
+                color = currentColors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color = currentColors.accentPrimary, shape = CircleShape)
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = currentColors.textPrimary
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, currentColors.borderDefault, RoundedCornerShape(8.dp))
+        ) {
+            ProfileSummary(
+                userProfile = userProfile,
+                photoSize = 40.dp,
+                spacing = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(currentColors.backgroundSecondary)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+            DiningBarcode(barcodeUiState)
+        }
+    }
+}
+
+/**
+ * The user's profile picture beside their name and email, shown on [ProfileCard] and
+ * [DiningBarcodeSheet].
+ */
+@Composable
+private fun ProfileSummary(
+    userProfile: UserProfile,
+    photoSize: Dp,
+    spacing: Dp,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        ProfilePicture(
+            photo = userProfile.photo,
+            modifier = Modifier.size(photoSize)
+        )
+        Column(modifier = Modifier.padding(start = spacing)) {
+            userProfile.name?.let {
+                Text(
+                    text = it,
+                    style = EateryBlueTypography.h5,
+                    color = currentColors.oppTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            userProfile.email?.let {
+                Text(
+                    text = it,
+                    style = EateryBlueTypography.subtitle2,
+                    color = currentColors.oppTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The dining barcode as a PDF417 symbol. Always black on white, even in dark mode, with a white
+ * margin around it so scanners can find its edges.
+ */
+@Composable
+private fun DiningBarcode(barcodeUiState: BarcodeUiState) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .background(Color.White)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when (barcodeUiState) {
+            BarcodeUiState.Loading -> Unit
+            BarcodeUiState.Unavailable -> Text(
+                text = stringResource(R.string.account_barcode_unavailable),
+                style = EateryBlueTypography.subtitle2,
+                color = Color.Black,
+                textAlign = TextAlign.Center
+            )
+
+            is BarcodeUiState.Ready -> {
+                val image = remember(barcodeUiState.digits) {
+                    Pdf417Encoder.encodeToImageBitmap(barcodeUiState.digits)
+                }
+                Image(
+                    bitmap = image,
+                    contentDescription = stringResource(R.string.account_dining_barcode),
+                    // Scale by a whole number so every module is the same number of pixels wide;
+                    // a fractional scale makes some bars a pixel wider than others.
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val scale = minOf(
+                            constraints.maxWidth / image.width,
+                            constraints.maxHeight / image.height
+                        ).coerceAtLeast(1)
+                        val placeable = measurable.measure(
+                            Constraints.fixed(image.width * scale, image.height * scale)
+                        )
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    },
+                    contentScale = ContentScale.FillBounds,
+                    filterQuality = FilterQuality.None
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePicture(photo: ImageBitmap?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(currentColors.backgroundDefault)
+    ) {
+        photo?.let {
+            Image(
+                bitmap = it,
+                contentDescription = stringResource(R.string.a11y_profile_picture),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -412,12 +705,32 @@ fun AccountBalanceRow(
     AccountRow(accountName, "$" + "%.2f".format(balance))
 }
 
+/**
+ * Shows the meal swipe balance, labeled by how the plan resets. Renders nothing (including the
+ * divider) when there is no swipe balance to show.
+ */
 @Composable
-fun AccountBalanceRow(
-    accountName: String,
-    swipes: Int
+private fun MealSwipesRow(
+    plan: MealSwipePlan?,
+    swipes: Int?
 ) {
-    AccountRow(accountName, "$swipes remaining")
+    val text = when {
+        plan == MealSwipePlan.UNLIMITED -> stringResource(R.string.account_meal_swipes_unlimited)
+        swipes == null -> return
+        else -> stringResource(
+            when (plan) {
+                MealSwipePlan.WEEKLY -> R.string.account_meal_swipes_remaining_week
+                MealSwipePlan.SEMESTER -> R.string.account_meal_swipes_remaining_semester
+                else -> R.string.account_meal_swipes_remaining
+            },
+            swipes
+        )
+    }
+    AccountRow(
+        accountName = stringResource(TransactionAccountType.MEAL_SWIPES.displayNameRes()),
+        text = text
+    )
+    HorizontalDivider(color = currentColors.accentPrimary, thickness = 1.dp)
 }
 
 @Composable
@@ -579,7 +892,9 @@ private fun AccountPagePreview() = EateryPreview {
             brbBalance = 25.50,
             cityBucksBalance = 10.75,
             laundryBalance = 5.00,
-            mealSwipes = 42
+            mealSwipes = 42,
+            mealSwipePlan = MealSwipePlan.SEMESTER,
+            //mealSwipePlan = MealSwipePlan.UNLIMITED
         ),
         accountFilter = TransactionAccountType.BRBS,
         showBottomSheet = {},
@@ -601,7 +916,26 @@ private fun AccountPagePreview() = EateryPreview {
                 formattedDate = "2:00 PM · Monday, October 2"
             )
         ),
-        setSheetContent = {}
+        setSheetContent = {},
+        userProfile = previewUserProfile()
     )
 }
 
+@DualModePreview
+@Composable
+private fun DiningBarcodeSheetPreview() = EateryPreview {
+    DiningBarcodeSheet(
+        userProfile = previewUserProfile(),
+        // Fake value from BarcodeGeneratorTest, not a live account.
+        barcodeUiState = BarcodeUiState.Ready("1700000000102731570695"),
+        onClose = {}
+    )
+}
+
+/** Sample profile for previews, with a bundled image standing in for the user's photo. */
+@Composable
+private fun previewUserProfile() = UserProfile(
+    name = "Jane Doe",
+    email = "jd123@cornell.edu",
+    photo = ImageBitmap.imageResource(R.drawable.blank_eatery_square)
+)
