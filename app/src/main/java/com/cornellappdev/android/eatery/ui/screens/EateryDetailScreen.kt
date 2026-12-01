@@ -710,6 +710,21 @@ fun EateryDetailScreenContent(
                                 }
                             }
 
+                            eatery.shortAbout?.takeIf { it.isNotBlank() }?.let { shortAbout ->
+                                item {
+                                    Text(
+                                        text = shortAbout,
+                                        modifier = Modifier.padding(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            bottom = 16.dp
+                                        ),
+                                        style = EateryBlueTypography.body2,
+                                        color = currentColors.textSecondary
+                                    )
+                                }
+                            }
+
                             item {
                                 Spacer(
                                     modifier = Modifier
