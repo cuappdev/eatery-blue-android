@@ -1,4 +1,7 @@
-- See your meal swipe balance on the Account page
-- See your dining barcode on the Account page
-- Haptic feedback when you favorite, switch tabs, and refresh
-- Smoother loading screens with a retry option when you're offline
+  - See your profile and dining barcode on the Account page                                                                                                       
+  - See your meal swipe balance on the Account page                                                                                                               
+  - Eatery descriptions on each eatery's page                                                                                                                     
+  - Filters stay pinned while you scroll Upcoming Menus                                                                                                           
+  - Haptic feedback when you favorite, switch tabs, and refresh                                                                                                   
+  - Smoother loading screens with a retry option when you're offline                                                                                              
+  - Fixed a crash when changing the app icon, and other bug fixes   
