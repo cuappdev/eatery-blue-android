@@ -79,47 +79,49 @@ fun MenuCard(
         }
     ) {
         Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 5.dp)) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = name, style = EateryBlueTypography.h5,
-                    color = currentColors.textPrimary
-                )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = name, style = EateryBlueTypography.h5,
+                        color = currentColors.textPrimary
+                    )
+
+                    Row {
+                        eateryStatus?.let {
+                            Text(
+                                text = it.statusText,
+                                style = EateryBlueTypography.subtitle2,
+                                color = it.statusColor
+                            )
+                            Text(
+                                text = " ${stringResource(R.string.bullet_separator)} ",
+                                style = EateryBlueTypography.subtitle2,
+                                color = currentColors.textSecondary
+                            )
+                        }
+                        eateryHours?.let {
+                            Text(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                text = stringResource(
+                                    R.string.menu_time_range,
+                                    it.startTime,
+                                    it.endTime
+                                ),
+                                style = EateryBlueTypography.subtitle2,
+                                color = currentColors.textSecondary
+                            )
+                        }
+                    }
+                }
+
                 Icon(
                     imageVector = if (!openDropdown) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
                     contentDescription = stringResource(R.string.a11y_expand_menu),
                     tint = currentColors.textPrimary,
                     modifier = Modifier
-                        .padding(top = 10.dp, end = 20.dp)
+                        .padding(start = 8.dp, top = 10.dp, end = 20.dp)
                         .size(24.dp)
-                        .align(Alignment.TopEnd)
                 )
-
-                Row(modifier = Modifier.padding(top = 24.dp)) {
-                    eateryStatus?.let {
-                        Text(
-                            text = it.statusText,
-                            style = EateryBlueTypography.subtitle2,
-                            color = it.statusColor
-                        )
-                        Text(
-                            text = " ${stringResource(R.string.bullet_separator)} ",
-                            style = EateryBlueTypography.subtitle2,
-                            color = currentColors.textSecondary
-                        )
-                    }
-                    eateryHours?.let {
-                        Text(
-                            modifier = Modifier.padding(bottom = 8.dp),
-                            text = stringResource(
-                                R.string.menu_time_range,
-                                it.startTime,
-                                it.endTime
-                            ),
-                            style = EateryBlueTypography.subtitle2,
-                            color = currentColors.textSecondary
-                        )
-                    }
-                }
             }
 
             Column(
