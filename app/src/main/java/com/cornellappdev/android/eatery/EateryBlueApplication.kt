@@ -3,6 +3,7 @@ package com.cornellappdev.android.eatery
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.cornellappdev.android.eatery.util.repairIconComponents
 import dagger.hilt.android.HiltAndroidApp
 
 /**
@@ -12,6 +13,7 @@ import dagger.hilt.android.HiltAndroidApp
 class EateryBlueApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        repairIconComponents(this)
         createDefaultNotificationChannel()
     }
 

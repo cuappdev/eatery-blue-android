@@ -78,49 +78,23 @@ fun AppIconBottomSheet(hide: () -> Unit) {
                 Icon(Icons.Default.Close, contentDescription = "Close", tint = currentColors.textPrimary)
             }
         }
-        val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
-        androidx.compose.foundation.pager.HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.offset(x = (-8).dp)
-        ) {
-            Column {
-                when (it) {
-                    0 -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            AppIconButton(AppIcon.DEFAULT, selectedAppIcon, setSelectedAppIcon)
-                            AppIconButton(AppIcon.BLUE, selectedAppIcon, setSelectedAppIcon)
-                            AppIconButton(AppIcon.RED, selectedAppIcon, setSelectedAppIcon)
-                        }
+        Column(modifier = Modifier.offset(x = (-8).dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                AppIconButton(AppIcon.DEFAULT, selectedAppIcon, setSelectedAppIcon)
+                AppIconButton(AppIcon.BLUE, selectedAppIcon, setSelectedAppIcon)
+                AppIconButton(AppIcon.RED, selectedAppIcon, setSelectedAppIcon)
+            }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            AppIconButton(AppIcon.GREEN, selectedAppIcon, setSelectedAppIcon)
-                            AppIconButton(AppIcon.YELLOW, selectedAppIcon, setSelectedAppIcon)
-                            AppIconButton(AppIcon.ORANGE, selectedAppIcon, setSelectedAppIcon)
-                        }
-                    }
-
-                    1 -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            AppIconButton(AppIcon.VALENTINES, selectedAppIcon, setSelectedAppIcon)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                        }
-                    }
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                AppIconButton(AppIcon.GREEN, selectedAppIcon, setSelectedAppIcon)
+                AppIconButton(AppIcon.YELLOW, selectedAppIcon, setSelectedAppIcon)
+                AppIconButton(AppIcon.ORANGE, selectedAppIcon, setSelectedAppIcon)
             }
         }
 
