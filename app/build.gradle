@@ -150,3 +150,9 @@ protobuf {
         }
     }
 }
+
+// Hilt 2.61 bundles a kotlin-metadata-jvm that can only read Kotlin <= 2.4 metadata,
+// which breaks hiltJavaCompile on Kotlin 2.5. Remove once Hilt ships a newer version.
+configurations.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+}
