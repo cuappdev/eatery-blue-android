@@ -302,7 +302,6 @@ private fun ReportButton(onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FAQCreation(
     title: String,
@@ -310,7 +309,7 @@ fun FAQCreation(
     action: @Composable (onClick: () -> Unit) -> Unit,
     onActionClick: () -> Unit
 ) {
-    val (expanded, setExpanded) = remember {
+    val [expanded, setExpanded] = remember {
         mutableStateOf(false)
     }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = setExpanded) {

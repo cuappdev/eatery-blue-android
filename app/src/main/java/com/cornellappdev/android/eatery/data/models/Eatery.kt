@@ -167,7 +167,7 @@ data class Eatery(
                 }
             }
 
-        return uniqueMeals.map { (description, duration) -> MealTime(description, duration) }
+        return uniqueMeals.map { [description, duration] -> MealTime(description, duration) }
     }
 
     /**
@@ -176,9 +176,9 @@ data class Eatery(
     fun getClosedDays(): List<DayOfWeek> {
         val dailyHours = getOperatingHours()
 
-        return dailyHours.filter { (_, times) ->
+        return dailyHours.filter { [_, times] ->
             "Closed" in times
-        }.map { (day, _) ->
+        }.map { [day, _] ->
             day
         }
     }
@@ -307,7 +307,7 @@ data class Eatery(
     private fun groupedHoursFormatHelper(groupedHours: OperatingHoursToDays): FormattedOperatingHours {
         val formattedHours = LinkedHashMap<String, List<String>>()
 
-        groupedHours.forEach { (operatingHours, daysOfTheWeek) ->
+        groupedHours.forEach { [operatingHours, daysOfTheWeek] ->
             val days = daysOfTheWeek.sortedBy { dayOfWeek ->
                 dayOfWeek.value % 7
             }

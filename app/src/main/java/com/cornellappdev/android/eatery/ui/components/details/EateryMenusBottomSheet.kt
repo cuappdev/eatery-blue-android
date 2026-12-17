@@ -152,14 +152,14 @@ fun EateryMenusBottomSheet(
                     .fillMaxWidth()
             ) {
                 if (mealTypes.size > 1) {
-                    mealTypes.forEachIndexed { index, (description, duration) ->
+                    mealTypes.forEachIndexed { index, (mealType, duration) ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = description.toMealTypeDisplayName(),
+                                    text = mealType.toMealTypeDisplayName(),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight(600),
                                     color = currentColors.textPrimary,
@@ -172,8 +172,8 @@ fun EateryMenusBottomSheet(
                                     color = currentColors.textSecondary
                                 )
                             }
-                            IconButton(onClick = { selectedMealType = description }) {
-                                if (selectedMealType == description) {
+                            IconButton(onClick = { selectedMealType = mealType }) {
+                                if (selectedMealType == mealType) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
