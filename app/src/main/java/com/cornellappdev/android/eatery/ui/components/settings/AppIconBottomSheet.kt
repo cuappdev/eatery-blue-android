@@ -50,7 +50,7 @@ import com.cornellappdev.android.eatery.util.iconMap
 @Composable
 fun AppIconBottomSheet(hide: () -> Unit) {
     val context = LocalContext.current
-    val (selectedAppIcon, setSelectedAppIcon) = remember { mutableStateOf(currentIcon(context)) }
+    val [selectedAppIcon, setSelectedAppIcon] = remember { mutableStateOf(currentIcon(context)) }
     val currentIcon = currentIcon(context)
     Column(
         modifier = Modifier

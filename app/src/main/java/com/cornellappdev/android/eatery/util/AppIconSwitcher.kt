@@ -121,7 +121,7 @@ fun repairIconComponents(context: Context) {
     }
 
     // The new default alias is enabled in the manifest, so hide it if the user picked another icon.
-    val otherIconChosen = iconMap.any { (icon, entry) ->
+    val otherIconChosen = iconMap.any { [icon, entry] ->
         icon != AppIcon.DEFAULT && pm.getComponentEnabledSetting(
             ComponentName(context, entry.first)
         ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED

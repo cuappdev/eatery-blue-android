@@ -80,8 +80,8 @@ fun ReportBottomSheet(
     hide: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
-    val (textEntry, setTextEntry) = rememberSaveable { mutableStateOf("") }
-    val (selectedIssue, setSelectedIssue) = rememberSaveable(issue) { mutableStateOf(issue) }
+    val [textEntry, setTextEntry] = rememberSaveable { mutableStateOf("") }
+    val [selectedIssue, setSelectedIssue] = rememberSaveable(issue) { mutableStateOf(issue) }
     var showIssueSheet by remember { mutableStateOf(false) }
     val isSending = reportState is ReportUiState.Sending
     val issueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

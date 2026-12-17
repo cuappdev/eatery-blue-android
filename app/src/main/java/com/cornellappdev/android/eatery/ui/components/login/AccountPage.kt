@@ -676,7 +676,7 @@ private fun TransactionRow(transaction: DisplayTransaction, isMealSwipes: Boolea
         }
         // TODO - when we get transaction type, update formatting as appropriate
         // e.g., for deposits, "+$%.2f".format(amount) to Green
-        val (amtString, amtColor) = if (isMealSwipes) {
+        val [amtString, amtColor] = if (isMealSwipes) {
             val numSwipes = abs(amount).toInt()
             "-$numSwipes swipe" + (if (numSwipes > 1) "s" else "") to currentColors.error
         } else if (abs(amount) < 0.005) {

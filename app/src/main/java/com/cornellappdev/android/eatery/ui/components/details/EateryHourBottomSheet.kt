@@ -109,7 +109,7 @@ fun EateryHourBottomSheet(
 
         val operatingHours = eatery.formatOperatingHours()
 
-        operatingHours.forEach { (dayRange, hours) ->
+        operatingHours.forEach { [dayRange, hours] ->
             Column {
                 Text(
                     text = dayRange,

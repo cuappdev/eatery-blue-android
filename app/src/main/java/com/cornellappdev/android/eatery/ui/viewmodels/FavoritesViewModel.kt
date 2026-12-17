@@ -119,7 +119,7 @@ class FavoritesViewModel @Inject constructor(
                                 } == true
                             } == true
                         }
-                    }.mapValues { (itemName, eateries) ->
+                    }.mapValues { [itemName, eateries] ->
                         eateries.filter {
                             Filter.passesSelectedFilters(
                                 allItemFilters, selectedItemFilters, FilterData(
@@ -128,11 +128,11 @@ class FavoritesViewModel @Inject constructor(
                                 )
                             )
                         }
-                    }.filter { (_, eateries) ->
+                    }.filter { [_, eateries] ->
                         Filter.ItemAvailableToday !in selectedItemFilters || eateries.isNotEmpty()
                     }
 
-                val itemFavoriteCards = menuItemsToEateries.map { (itemName, eateriesByItem) ->
+                val itemFavoriteCards = menuItemsToEateries.map { [itemName, eateriesByItem] ->
                     ItemFavoritesCardViewState(
                         itemName = itemName,
                         availability = if (eateriesByItem.isEmpty()) EateryStatus(

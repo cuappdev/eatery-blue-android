@@ -42,6 +42,7 @@ android {
         }
         release {
             minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             buildConfigField("String", "BACKEND_URL", secretsProperties['PROD_ENDPOINT'])
             buildConfigField("boolean", "ENABLE_NOTIFICATIONS", "true")
